@@ -1,0 +1,15 @@
+# build output (recreate with build.bat)
+out/
+*.jar
+sources.txt
+
+# runtime data
+scoreboard.txt
+*.tmp
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+.DS_Store
