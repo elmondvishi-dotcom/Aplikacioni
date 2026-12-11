@@ -175,6 +175,8 @@ public final class SolverMain implements SolverListener {
                     + "\", correct answer: \"" + correct + "\". Your total: " + total);
             case "TIMEOUT" -> Log.info("RESULT " + taskId + ": TIMEOUT - no points. Correct answer: \""
                     + correct + "\". Your total: " + total);
+            case "TOO_LATE" -> Log.info("RESULT " + taskId + ": correct, but TOO LATE - '" + m.getString("winner")
+                    + "' answered first, no points. Your total: " + total);
             default -> Log.warn("RESULT " + taskId + ": " + status);
         }
     }

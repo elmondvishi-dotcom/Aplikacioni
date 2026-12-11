@@ -412,6 +412,8 @@ public final class SolverGui implements SolverListener {
                     timeouts++;
                     showBanner(Ui.ORANGE, "TIME'S UP", "Task " + taskId + "  •  correct answer: \"" + correctAnswer + "\"");
                 }
+                case "TOO_LATE" -> showBanner(Ui.ORANGE, "CORRECT, BUT TOO LATE",
+                        m.getString("winner") + " answered first  •  no points");
                 default -> showBanner(Ui.SILVER, status.replace('_', ' '), "Task " + taskId);
             }
             updateStats();

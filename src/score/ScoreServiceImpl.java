@@ -42,6 +42,8 @@ public final class ScoreServiceImpl extends UnicastRemoteObject implements Score
     private final transient ConcurrentHashMap<String, AnswerKey> answerKeys = new ConcurrentHashMap<>();
     /** taskId -> players who already answered it (each player may answer a task once). */
     private final transient ConcurrentHashMap<String, Set<String>> answeredBy = new ConcurrentHashMap<>();
+    /** taskId -> the player who answered it correctly first. Only that player gets the points. */
+    private final transient ConcurrentHashMap<String, String> winners = new ConcurrentHashMap<>();
     private final transient Path scoreFile;
 
     /**
@@ -92,10 +94,20 @@ public final class ScoreServiceImpl extends UnicastRemoteObject implements Score
             status = Status.TIMEOUT;
             Log.info("TIMEOUT  task " + taskId + ": '" + player + "' did not answer in time (0 pts)" + via);
         } else if (AnswerValidator.isCorrect(key.type(), key.correctAnswer(), given)) {
-            status = Status.CORRECT;
-            awarded = key.points();
-            scores.merge(player, awarded, Integer::sum); // atomic add
-            Log.info("CORRECT  task " + taskId + ": '" + player + "' answered \"" + given + "\" -> +" + awarded + " pts" + via);
+            // putIfAbsent is atomic: if two correct answers arrive at the same moment,
+            // exactly one of them becomes the winner of the task.
+            String first = winners.putIfAbsent(taskId, player);
+            if (first == null) {
+                status = Status.CORRECT;
+                awarded = key.points();
+                scores.merge(player, awarded, Integer::sum); // atomic add
+                Log.info("CORRECT  task " + taskId + ": '" + player + "' answered \"" + given
+                        + "\" FIRST -> +" + awarded + " pts" + via);
+            } else {
+                status = Status.TOO_LATE;
+                Log.info("TOO LATE task " + taskId + ": '" + player + "' was correct, but '" + first
+                        + "' answered first (0 pts)" + via);
+            }
         } else {
             status = Status.WRONG;
             Log.info("WRONG    task " + taskId + ": '" + player + "' answered \"" + given
@@ -103,7 +115,8 @@ public final class ScoreServiceImpl extends UnicastRemoteObject implements Score
         }
         int total = scores.getOrDefault(player, 0);
         saveScores();
-        return new SubmitResult(taskId, player, status, awarded, total, key.correctAnswer(), given);
+        return new SubmitResult(taskId, player, status, awarded, total, key.correctAnswer(), given,
+                winners.get(taskId));
     }
 
     @Override

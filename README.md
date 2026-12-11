@@ -135,7 +135,7 @@ Each socket message is **one line of JSON** ending with `\n`:
 | REGISTER | service → Coordinator (and the Coordinator's reply) | `{name, role, ip, port, ...}`; reply `{status:"OK", services:[...]}` |
 | TASK | Task → Solver(s) / Task → Score | the question, or the answer key with `correctAnswer` |
 | ANSWER | Solver → Score | `{taskId, player, answer, timedOut, elapsedMs}` |
-| RESULT | Score → Solver and Task | `{status: CORRECT/WRONG/TIMEOUT/..., pointsAwarded, totalScore, correctAnswer}` |
+| RESULT | Score → Solver and Task | `{status: CORRECT/WRONG/TIMEOUT/TOO_LATE/..., pointsAwarded, totalScore, correctAnswer, winner}` |
 | HEARTBEAT | Coordinator ⇄ service | sent every 5 s; the service replies |
 | ERROR | Coordinator/any → sender | `{reason, originalType, originalTo, taskId}` |
 | SCOREBOARD | request (no payload) / response `{scores:[{player,score}]}` | scoreboard over sockets |
@@ -143,6 +143,13 @@ Each socket message is **one line of JSON** ending with `\n`:
 **Routing:** `to` may be an exact service name (`Solver-alice`) or a role
 (`SolverService`). A role delivers the message to every service with that role,
 so with two players both get every task: that is the "battle".
+
+**Scoring - the first correct answer wins:** only the first player who answers a task
+correctly gets its points (`CORRECT`). A correct answer that arrives later gets 0 points and
+the status `TOO_LATE`, with the winner's name in `winner`. Wrong answers (`WRONG`) and
+timeouts (`TIMEOUT`) give 0 points, and each player can answer a task only once
+(`ALREADY_ANSWERED`). The winner is chosen with an atomic `ConcurrentHashMap.putIfAbsent()`,
+so even answers that arrive at the same moment produce exactly one winner.
 
 ---
 
